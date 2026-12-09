@@ -6,11 +6,17 @@ Capture JavaScript, Python and Java thread stacks from extra tabs in the normal 
 
 ## Install
 
-> **TL;DR:** Close System Informer, run `ScriptStacks-0.1.0-setup-x64.exe`, select its folder, and review the plugin-loading options. KPH needs the untrusted-plugin option because it does not trust this DLL. Uninstall can optionally undo both loading settings.
+> **TL;DR:** Close System Informer, run `ScriptStacks-0.2.0-setup-x64.exe`, select its folder, and review the plugin-loading options. KPH needs the untrusted-plugin option because it does not trust this DLL. Uninstall can optionally undo both loading settings.
 
 The installer detects System Informer's location and lets you browse to another installation. It registers **Script Stacks for System Informer** in Installed apps. If the selected instance is running, setup offers Retry or Cancel; it does not terminate it. Already-correct settings are reported without asking to change them again. When KPH is disabled, its image-protection option is not needed.
 
 A portable ZIP is also provided. Copy `ScriptStacks.dll` and the `ScriptStacks` directory into System Informer's `plugins` directory. Enable plugins and third-party discovery (`EnablePlugins=1`, `EnableDefaultSafePlugins=0`). If using KPH, review the tradeoff above before setting `KsiDisableImageLoadProtection=1`. Restart System Informer. Use a recent x64 build; ARM64 System Informer and x86 hosts are not supported by this package.
+
+### After a System Informer update
+
+If Script Stacks encounters a System Informer build it does not recognize, it tells you a download is needed and skips loading for that launch while it checks the export definitions (`SystemInformer.def`) and API declarations from the build's exact commit on System Informer's GitHub repository. If the check succeeds, the plugin caches the mapping and asks you to exit and restart System Informer. The cached match works offline. If the download or compatibility check fails, a warning explains that Script Stacks has been skipped. The check is conservative: changes to SDK headers or the export generator can require a new plugin build even if the functions Script Stacks calls did not change. The bundled compatibility baseline is System Informer **4.0.26343.209**.
+
+If Script Stacks is initialized twice within five seconds, it asks whether to load or skip it this time. A quick restart can indicate a startup crash. Choose **Skip** to open System Informer without Script Stacks for that launch.
 
 ## Use
 

@@ -1,4 +1,5 @@
 #include <phdk.h>
+#include "si-compat.h"
 #include <settings.h>
 #include <searchbox.h>
 #include "bridge.h"
@@ -98,27 +99,53 @@ static VOID NTAPI Unload(PVOID parameter, PVOID context)
     UNREFERENCED_PARAMETER(context);
     ScriptShutdown();
 }
+static BOOL InitializePlugin(HINSTANCE module)
+{
+    PPH_PLUGIN_INFORMATION info;
+    PH_SETTING_CREATE settings[] = {{IntegerSettingType, PREFIX L"AlwaysShowAllTabs", L"0"},
+                                    {IntegerSettingType, PREFIX L"UseNodeInspectorWithoutAsking", L"0"},
+                                    {IntegerSettingType, PREFIX L"CloseOwnedInspector", L"1"}};
+    ScriptModule = module;
+    Plugin = PhRegisterPlugin(L"DavidTrapp.ScriptStacks", module, &info);
+    if (!Plugin)
+        return FALSE;
+    info->DisplayName = L"Script Stacks";
+    info->Author = L"David Trapp / Trapp Innovations";
+    info->Description = L"JavaScript, Python and Java thread stacks in process properties.";
+    PhAddSettings(settings, RTL_NUMBER_OF(settings));
+    PhRegisterCallback(PhGetGeneralCallback(GeneralCallbackProcessPropertiesInitializing),
+                       PropertiesInitializing, NULL, &PropertiesRegistration);
+    PhRegisterCallback(PhGetPluginCallback(Plugin, PluginCallbackUnload), Unload, NULL,
+                       &UnloadRegistration);
+    return TRUE;
+}
+
+static PH_CALLBACK_REGISTRATION RetryRegistration;
+
+static VOID NTAPI ConfirmStartupRetry(PVOID parameter, PVOID context)
+{
+    static BOOL asked;
+    UNREFERENCED_PARAMETER(parameter);
+    if (asked)
+        return;
+    asked = TRUE;
+    if (!SiCompatConfirmRetry())
+        return;
+    SiCompatRapidRetry(); // Start the five-second window when Load is actually chosen.
+    if (InitializePlugin((HINSTANCE)context))
+        SiCompatConvertIgnoredSettings();
+}
+
 BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID reserved)
 {
     UNREFERENCED_PARAMETER(reserved);
-    if (reason == DLL_PROCESS_ATTACH)
-    {
-        PPH_PLUGIN_INFORMATION info;
-        PH_SETTING_CREATE settings[] = {{IntegerSettingType, PREFIX L"AlwaysShowAllTabs", L"0"},
-                                        {IntegerSettingType, PREFIX L"UseNodeInspectorWithoutAsking", L"0"},
-                                        {IntegerSettingType, PREFIX L"CloseOwnedInspector", L"1"}};
-        ScriptModule = module;
-        Plugin = PhRegisterPlugin(L"DavidTrapp.ScriptStacks", module, &info);
-        if (!Plugin)
-            return FALSE;
-        info->DisplayName = L"Script Stacks";
-        info->Author = L"David Trapp / Trapp Innovations";
-        info->Description = L"JavaScript, Python and Java thread stacks in process properties.";
-        PhAddSettings(settings, RTL_NUMBER_OF(settings));
-        PhRegisterCallback(PhGetGeneralCallback(GeneralCallbackProcessPropertiesInitializing),
-                           PropertiesInitializing, NULL, &PropertiesRegistration);
-        PhRegisterCallback(PhGetPluginCallback(Plugin, PluginCallbackUnload), Unload, NULL,
-                           &UnloadRegistration);
-    }
+    if (reason != DLL_PROCESS_ATTACH || !SiCompatInitialize(module))
+        return TRUE;
+    if (!SiCompatRapidRetry())
+        return InitializePlugin(module);
+
+    // Defer both the prompt and registration until after DLL loading.
+    PhRegisterCallback(PhGetGeneralCallback(GeneralCallbackMainWindowShowing),
+                       ConfirmStartupRetry, module, &RetryRegistration);
     return TRUE;
 }

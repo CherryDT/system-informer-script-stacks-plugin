@@ -65,7 +65,7 @@ try {
     [IO.File]::WriteAllLines((Join-Path $Package 'SHA256SUMS.txt'), [string[]]$Hashes, [Text.Encoding]::ASCII)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($Package, $TemporaryArchive)
-    $Archive = Join-Path $Dist 'ScriptStacks-0.2.0-windows-x64.zip'
+    $Archive = Join-Path $Dist 'ScriptStacks-0.2.1-windows-x64.zip'
     [IO.File]::Copy($TemporaryArchive, $Archive, $true)
     Write-Host "Packaged $Archive"
     if (-not $SkipInstaller) {

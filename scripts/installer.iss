@@ -4,7 +4,7 @@
   #error PackageDir must name the prepared release payload.
 #endif
 #define ProductName "Script Stacks for System Informer"
-#define ProductVersion "0.2.1"
+#define ProductVersion "0.2.2"
 
 [Setup]
 AppId={{903605C5-CEAF-4469-AC52-AB41CC4F127C}

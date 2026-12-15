@@ -305,16 +305,30 @@ BOOL SiCompatInitialize(HINSTANCE module)
         constexpr wchar_t baseline[] = SI_BASELINE_REVISION;
         const size_t revisionLength = wcslen(image.identity.revision);
         const bool baselineHost = _wcsnicmp(image.identity.revision, baseline, revisionLength) == 0;
-        const bool reviewedHost =
-            wcscmp(baseline, SiReviewedAbi::BaselineRevision) == 0 &&
-            _wcsnicmp(image.identity.revision, SiReviewedAbi::CompatibleRevision, revisionLength) == 0;
+        const SiReviewedAbi::HostBuild* reviewedHost = nullptr;
+        if (!baselineHost && wcscmp(baseline, SiReviewedAbi::BaselineRevision) == 0)
+        {
+            for (const auto& candidate : SiReviewedAbi::HostBuilds)
+            {
+                if (_wcsnicmp(image.identity.revision, candidate.revision, revisionLength) == 0)
+                {
+                    reviewedHost = &candidate;
+                    break;
+                }
+            }
+        }
         if (baselineHost || reviewedHost)
         {
-            cache.exportCount = reviewedHost ? SiReviewedAbi::CompatibleExportCount : SI_BASELINE_EXPORT_COUNT;
+            cache.exportCount = reviewedHost ? reviewedHost->exportCount : SI_BASELINE_EXPORT_COUNT;
             for (size_t i = 0; i < SiImportCount; ++i)
             {
                 const auto ordinal = SiImports[i].baselineOrdinal;
-                cache.imports[i] = {ordinal, ordinal + unsigned(reviewedHost && ordinal >= SiReviewedAbi::InsertedOrdinal)};
+                auto resolved = ordinal;
+                if (reviewedHost)
+                    for (const auto insertion : reviewedHost->insertionPoints)
+                        if (insertion && ordinal >= insertion)
+                            ++resolved;
+                cache.imports[i] = {ordinal, resolved};
             }
             if (Resolve(image, cache, true))
                 return TRUE;
